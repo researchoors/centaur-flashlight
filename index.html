@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Centaur · Codebase Analysis</title>
+<style>
+  :root {
+    --bg: #09090b;
+    --surface: #18181b;
+    --surface2: #27272a;
+    --border: #3f3f46;
+    --text: #fafafa;
+    --text2: #a1a1aa;
+    --text3: #71717a;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --rose: #fb7185;
+    --amber: #fbbf24;
+    --orange: #fb923c;
+    --blue: #60a5fa;
+    --pink: #f472b6;
+    --green: #4ade80;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+  
+  /* Navigation */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(9,9,11,0.85); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 0;
+  }
+  nav .container { display: flex; justify-content: space-between; align-items: center; }
+  nav .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.5px; }
+  nav .logo span { color: var(--cyan); }
+  nav .links { display: flex; gap: 24px; }
+  nav .links a { color: var(--text2); text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.2s; }
+  nav .links a:hover { color: var(--text); }
+  
+  /* Hero */
+  .hero { padding: 80px 0 60px; text-align: center; }
+  .hero h1 { font-size: 56px; font-weight: 900; letter-spacing: -2px; line-height: 1.1; margin-bottom: 16px; }
+  .hero h1 span { background: linear-gradient(135deg, var(--cyan), var(--violet)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { color: var(--text2); font-size: 18px; max-width: 640px; margin: 0 auto 40px; }
+  
+  /* Stats grid */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 80px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 24px; text-align: center;
+  }
+  .stat-card .num { font-size: 40px; font-weight: 800; letter-spacing: -1px; }
+  .stat-card .label { color: var(--text3); font-size: 13px; font-weight: 500; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-card .num.cyan { color: var(--cyan); }
+  .stat-card .num.emerald { color: var(--emerald); }
+  .stat-card .num.violet { color: var(--violet); }
+  .stat-card .num.amber { color: var(--amber); }
+  .stat-card .num.rose { color: var(--rose); }
+  .stat-card .num.blue { color: var(--blue); }
+  
+  /* Sections */
+  section { padding: 80px 0; }
+  section:nth-child(even) { background: var(--surface); }
+  .section-header { margin-bottom: 48px; }
+  .section-header h2 { font-size: 32px; font-weight: 800; letter-spacing: -1px; margin-bottom: 8px; }
+  .section-header h2 span { color: var(--cyan); }
+  .section-header p { color: var(--text2); font-size: 16px; }
+  
+  /* Cards */
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 24px; transition: border-color 0.2s, transform 0.2s;
+  }
+  .card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .card p { color: var(--text2); font-size: 14px; line-height: 1.6; }
+  .card .badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge-library { background: rgba(52,211,153,0.15); color: var(--emerald); }
+  .badge-cli { background: rgba(96,165,250,0.15); color: var(--blue); }
+  .badge-service { background: rgba(167,139,250,0.15); color: var(--violet); }
+  .badge-frontend { background: rgba(34,211,238,0.15); color: var(--cyan); }
+  
+  /* Domain filter tabs */
+  .filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }
+  .filter-tab {
+    padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--text2); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .filter-tab:hover { border-color: var(--text3); color: var(--text); }
+  .filter-tab.active { background: rgba(34,211,238,0.1); border-color: var(--cyan); color: var(--cyan); }
+  
+  /* Knowledge graph */
+  .graph-container {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 40px; overflow-x: auto;
+  }
+  .graph-container svg { display: block; margin: 0 auto; }
+  
+  /* Mermaid diagrams */
+  .mermaid-container {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 40px; margin-bottom: 24px; overflow-x: auto;
+  }
+  .mermaid-container .mermaid { display: flex; justify-content: center; }
+  
+  /* Architecture doc */
+  .arch-doc {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 48px; max-width: 900px; margin: 0 auto;
+  }
+  .arch-doc h1 { font-size: 28px; margin-bottom: 24px; }
+  .arch-doc h2 { font-size: 22px; margin: 32px 0 16px; color: var(--cyan); }
+  .arch-doc h3 { font-size: 18px; margin: 24px 0 12px; }
+  .arch-doc h4 { font-size: 15px; margin: 16px 0 8px; color: var(--text2); }
+  .arch-doc p { color: var(--text2); margin-bottom: 12px; font-size: 14px; line-height: 1.7; }
+  .arch-doc ul, .arch-doc ol { color: var(--text2); margin: 8px 0 16px 24px; font-size: 14px; }
+  .arch-doc li { margin-bottom: 4px; }
+  .arch-doc code { background: var(--surface2); padding: 2px 6px; border-radius: 4px; font-size: 13px; color: var(--cyan); }
+  .arch-doc pre { background: var(--bg); padding: 16px; border-radius: 8px; overflow-x: auto; margin: 16px 0; }
+  .arch-doc pre code { background: none; padding: 0; color: var(--text2); }
+  .arch-doc table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  .arch-doc th, .arch-doc td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .arch-doc th { color: var(--text); font-weight: 600; }
+  .arch-doc td { color: var(--text2); }
+  .arch-doc strong { color: var(--text); }
+  .arch-doc blockquote { border-left: 3px solid var(--cyan); padding-left: 16px; margin: 16px 0; color: var(--text2); font-size: 14px; }
+  .arch-doc hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+  .arch-doc a { color: var(--cyan); }
+  
+  /* Footer */
+  footer {
+    padding: 48px 0; border-top: 1px solid var(--border); text-align: center;
+    color: var(--text3); font-size: 13px;
+  }
+  footer a { color: var(--cyan); text-decoration: none; }
+  
+  /* Search */
+  .search-box {
+    width: 100%; max-width: 400px; padding: 10px 16px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    font-size: 14px; font-family: inherit; outline: none; transition: border-color 0.2s;
+  }
+  .search-box:focus { border-color: var(--cyan); }
+  .search-box::placeholder { color: var(--text3); }
+  
+  .filter-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+  
+  /* Responsive */
+  @media (max-width: 768px) {
+    .hero h1 { font-size: 36px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .card-grid { grid-template-columns: 1fr; }
+    .arch-doc { padding: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="container">
+    <div class="logo">🔦 <span>Centaur</span> Analysis</div>
+    <div class="links">
+      <a href="#overview">Overview</a>
+      <a href="#graph">Graph</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#tools">Tools</a>
+      <a href="#docs">Docs</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+
+<!-- HERO -->
+<section class="hero" id="overview">
+  <h1>Inside <span>Centaur</span></h1>
+  <p>AI-powered codebase analysis of Paradigm's multi-agent orchestration platform. 80 components, 9 functional domains, 72 specialized tools.</p>
+  
+  <div class="stats">
+    <div class="stat-card">
+      <div class="num cyan">80</div>
+      <div class="label">Components</div>
+    </div>
+    <div class="stat-card">
+      <div class="num emerald">58</div>
+      <div class="label">Libraries</div>
+    </div>
+    <div class="stat-card">
+      <div class="num blue">20</div>
+      <div class="label">CLI Tools</div>
+    </div>
+    <div class="stat-card">
+      <div class="num violet">9</div>
+      <div class="label">Domains</div>
+    </div>
+    <div class="stat-card">
+      <div class="num amber">72</div>
+      <div class="label">Specialized Tools</div>
+    </div>
+    <div class="stat-card">
+      <div class="num rose">78</div>
+      <div class="label">Deeply Analyzed</div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<!-- KNOWLEDGE GRAPH -->
+<section id="graph">
+  <div class="container">
+    <div class="section-header">
+      <h2>📊 <span>Knowledge</span> Graph</h2>
+      <p>All 80 components mapped across 9 functional domains. 2 dependency edges — most tools are independently deployable.</p>
+    </div>
+    <div class="mermaid-container">
+      <div class="mermaid">
+graph LR
+  subgraph Core["🏗️ Core Platform"]
+    centaur-api["centaur-api<br/>service"]:::service
+    centaur-sdk["centaur-sdk<br/>library"]:::library
+    sandbox["sandbox<br/>library"]:::library
+    iron-proxy["iron-proxy<br/>service"]:::service
+    centaur-docs["centaur-docs<br/>frontend"]:::frontend
+    slackbot["slackbot<br/>service"]:::service
+  end
+  
+  subgraph Business["💼 Business & CRM"]
+    ashby["ashby"]:::library
+    attio["attio"]:::cli
+    pylon["pylon"]:::library
+  end
+  
+  subgraph Comms["📡 Communication"]
+    telegram["telegram"]:::library
+    twitter["twitter"]:::library
+  end
+  
+  subgraph Crypto["₿ Crypto & DeFi"]
+    alchemy["alchemy"]:::library
+    etherscan["etherscan"]:::library
+    nansen["nansen"]:::cli
+    coingecko["coingecko"]:::cli
+    defillama["defillama"]:::cli
+    dune["dune"]:::cli
+    polymarket["polymarket"]:::cli
+    tally["tally"]:::library
+    snapshot["snapshot"]:::library
+    messari["messari"]:::cli
+    debank["debank"]:::library
+    theblock["theblock"]:::library
+    token-terminal["token-terminal"]:::library
+  end
+  
+  subgraph Infra["⚙️ Infrastructure"]
+    grafana["grafana"]:::frontend
+    sentry["sentry"]:::library
+    cloudwatch["cloudwatch"]:::library
+    posthog["posthog"]:::cli
+    laminar["laminar"]:::library
+    chart["chart"]:::library
+  end
+  
+  subgraph Media["🎬 Media"]
+    nano-banana["nano-banana"]:::library
+    transcriber["transcriber"]:::library
+    veo3["veo3"]:::library
+  end
+  
+  subgraph Prod["📋 Productivity"]
+    gsuite["gsuite"]:::cli
+    linear["linear"]:::cli
+    notion["notion"]:::cli
+    slack-tool["slack"]:::cli
+    airtable["airtable"]:::cli
+    figma["figma"]:::library
+    composio["composio"]:::library
+  end
+  
+  subgraph Research["🔬 Research"]
+    websearch["websearch"]:::library
+    crunchbase["crunchbase"]:::library
+    similarweb["similarweb"]:::cli
+    sensortower["sensortower"]:::library
+    congress["congress"]:::library
+    youtube["youtube"]:::library
+    harmonic["harmonic"]:::library
+  end
+
+  centaur-api --> centaur-sdk
+  slackbot --> centaur-api
+
+  classDef library fill:#064e3b,stroke:#34d399,color:#d1fae5
+  classDef cli fill:#1e3a5f,stroke:#60a5fa,color:#dbeafe
+  classDef service fill:#4c1d95,stroke:#a78bfa,color:#ede9fe
+  classDef frontend fill:#083344,stroke:#22d3ee,color:#cffafe
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="architecture">
+  <div class="container">
+    <div class="section-header">
+      <h2>🏛️ System <span>Architecture</span></h2>
+      <p>Centaur follows a distributed microservice pattern with container orchestration, event-driven workflows, and tool composition.</p>
+    </div>
+    
+    <div class="mermaid-container">
+      <div class="mermaid">
+sequenceDiagram
+    participant Client
+    participant Slackbot
+    participant API as Centaur API
+    participant Postgres
+    participant K8s
+    participant Sandbox
+    participant IronProxy as Iron Proxy
+    participant External
+
+    Client->>Slackbot: User request
+    Slackbot->>API: Trigger workflow
+    API->>Postgres: Store execution state
+    API->>K8s: Create sandbox pod
+    K8s->>Sandbox: Start container + tools
+    Sandbox->>API: Stream events (SSE)
+    API->>Slackbot: Real-time streaming
+    Slackbot->>Client: Live updates
+    Sandbox->>IronProxy: Tool invocation
+    IronProxy->>External: Authenticated API call
+    External->>IronProxy: Response
+    IronProxy->>Sandbox: Filtered result
+    Sandbox->>API: Execution complete
+    API->>Postgres: Save checkpoint
+    API->>K8s: Cleanup sandbox
+    API->>Slackbot: Final result
+    Slackbot->>Client: Deliver result
+      </div>
+    </div>
+
+    <div class="mermaid-container">
+      <div class="mermaid">
+flowchart TB
+  subgraph Surface["🖥️ Surface Layer"]
+    Slack["Slack Bot<br/>Hono/TypeScript"]:::frontend
+    Docs["Developer Docs<br/>React/Vocs"]:::frontend
+    API_HTTP["REST API<br/>FastAPI"]:::service
+  end
+
+  subgraph Control["🎛️ Control Plane"]
+    Agent["Agent Orchestrator<br/>Session + Streaming"]:::service
+    Workflow["Workflow Engine<br/>Checkpoint-Replay"]:::service
+    ToolMgr["Tool Manager<br/>Discovery + Auth"]:::service
+    Config["Config<br/>Pydantic Settings"]:::service
+  end
+
+  subgraph Data["💾 Data Layer"]
+    PG["PostgreSQL<br/>pgVector + ParadeDB"]:::db
+    Attach["Attachments<br/>File Storage"]:::db
+  end
+
+  subgraph Sandbox["📦 Sandbox (K8s Pod)"]
+    AgentProc["Agent Process"]:::library
+    ToolSrv["Tool Server<br/>Sidecar"]:::library
+    IronPxy["Iron Proxy<br/>Secret Injection"]:::library
+  end
+
+  subgraph External["🌐 External Services"]
+    LLM["Anthropic / OpenAI"]:::ext
+    APIs["70+ Tool APIs"]:::ext
+    SlackAPI["Slack API"]:::ext
+    GSuite["Google Workspace"]:::ext
+    Linear["Linear GraphQL"]:::ext
+  end
+
+  Slack --> API_HTTP
+  Docs --> API_HTTP
+  API_HTTP --> Agent
+  API_HTTP --> Workflow
+  API_HTTP --> ToolMgr
+  Agent --> PG
+  Workflow --> PG
+  Agent --> Sandbox
+  AgentProc --> ToolSrv
+  ToolSrv --> IronPxy
+  IronPxy --> APIs
+  AgentProc --> LLM
+  Config --> Agent
+  Config --> Workflow
+  Config --> PG
+  Slack --> SlackAPI
+  Agent --> GSuite
+  Agent --> Linear
+
+  classDef frontend fill:#083344,stroke:#22d3ee,color:#cffafe
+  classDef service fill:#4c1d95,stroke:#a78bfa,color:#ede9fe
+  classDef library fill:#064e3b,stroke:#34d399,color:#d1fae5
+  classDef db fill:#4a1d96,stroke:#8b5cf6,color:#ede9fe
+  classDef ext fill:#1e293b,stroke:#94a3b8,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TOOLS CATALOGUE -->
+<section id="tools">
+  <div class="container">
+    <div class="section-header">
+      <h2>🧰 <span>Tool</span> Catalogue</h2>
+      <p>Every component discovered and analyzed. Filter by domain or search by name.</p>
+    </div>
+
+    <div class="filter-row">
+      <input type="text" class="search-box" id="search" placeholder="Search tools..." oninput="filterTools()">
+      <div class="filter-tabs" id="filters">
+        <button class="filter-tab active" onclick="filterDomain('all', this)">All</button>
+        <button class="filter-tab" onclick="filterDomain('Core Platform', this)">🏗️ Core</button>
+        <button class="filter-tab" onclick="filterDomain('Business & CRM', this)">💼 Business</button>
+        <button class="filter-tab" onclick="filterDomain('Communication', this)">📡 Comms</button>
+        <button class="filter-tab" onclick="filterDomain('Crypto & DeFi', this)">₿ Crypto</button>
+        <button class="filter-tab" onclick="filterDomain('Infrastructure & Monitoring', this)">⚙️ Infra</button>
+        <button class="filter-tab" onclick="filterDomain('Media & Content', this)">🎬 Media</button>
+        <button class="filter-tab" onclick="filterDomain('Productivity', this)">📋 Prod</button>
+        <button class="filter-tab" onclick="filterDomain('Research & Intelligence', this)">🔬 Research</button>
+      </div>
+    </div>
+
+    <div class="card-grid" id="tool-grid"></div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE DOCS -->
+<section id="docs">
+  <div class="container">
+    <div class="section-header">
+      <h2>📖 Full <span>Architecture</span> Documentation</h2>
+      <p>Complete analysis generated by github-flashlight — system overview, data flows, security model, and more.</p>
+    </div>
+    <div class="arch-doc" id="arch-content"></div>
+  </div>
+</section>
+
+</div>
+
+<footer>
+  <div class="container">
+    <p>Generated by <a href="https://github.com/Layr-Labs/github-flashlight">github-flashlight</a> · 
+    Source: <a href="https://github.com/paradigmxyz/centaur">paradigmxyz/centaur</a> · 
+    Hosted by <a href="https://github.com/researchoors">researchoors</a></p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ 
+  startOnLoad: true, 
+  theme: 'dark',
+  themeVariables: {
+    primaryColor: '#1e293b',
+    primaryTextColor: '#fafafa',
+    primaryBorderColor: '#3f3f46',
+    lineColor: '#71717a',
+    secondaryColor: '#18181b',
+    tertiaryColor: '#09090b',
+  },
+  flowchart: { useMaxWidth: true, htmlLabels: true },
+  sequence: { useMaxWidth: true },
+});
+
+// Component data
+const DATA = {
+  domains: {
+    "Core Platform": ["centaur-sdk","centaur-api","sandbox","iron-proxy","centaur-composio-tool","@centaur/api-client","@centaur/harness-events","centaur","centaur-docs","slackbot"],
+    "Business & CRM": ["ashby","attio","pylon"],
+    "Communication": ["telegram","twitter"],
+    "Crypto & DeFi": ["alchemy","allium","arkham","coindesk","coingecko","coinmetrics","databento","debank","defillama","dune","eodhd","etherscan","kalshi","karma","messari","mpp","nansen","polymarket","snapshot","standard-metrics","tally","theblock","token-terminal","tokenomist"],
+    "Infrastructure & Monitoring": ["chart","cloudwatch","demo","grafana","laminar","posthog","profslice","reth","reth-log-analyzer","sentry","vlogs","vmetrics"],
+    "Media & Content": ["nano-banana","transcriber","veo3"],
+    "Productivity": ["airtable","company_context","composio","figma","granola","gsuite","linear","notion","opentable","slack"],
+    "Research & Intelligence": ["archiver","congress","crunchbase","docsend","fedreg","googlenews","harmonic","invest-intake","invest_intake","investmemos","legistorm","listennotes","newsapi","openfec","plural","sensortower","similarweb","websearch","youtube"],
+    "Personas": ["eng"]
+  },
+  summaries: {
+    "centaur-api":"Central orchestration hub implementing a control-plane pattern for managing agent executions, workflows, and sandboxed Kubernetes environments with PostgreSQL persistence.",
+    "centaur-sdk":"Foundational library for tool development providing secret management with pluggable backends, tool context/execution state via contextvars, attachment handling, structured logging, and CLI utilities with security isolation between CLI and server modes.",
+    "slackbot":"Bridge between Slack workspace events and the Centaur platform — event normalization, real-time agent session streaming, background polling for final delivery, and Linear integration for user feedback, built with TypeScript/Hono.",
+    "sandbox":"Kubernetes-based sandbox management with pod isolation, iron-proxy sidecar for secure external connectivity, tool-server sidecar for in-pod tool execution, and network policies.",
+    "iron-proxy":"Sidecar proxy for secure external API connectivity — handles secret injection, request/response filtering, and multi-method authentication (OAuth2, HMAC, AWS SigV4) so secrets are never exposed to agent code.",
+    "grafana":"Frontend component for Grafana dashboards — visualization and monitoring interface for system metrics.",
+    "centaur-docs":"Developer-facing documentation site built with React 19 and Vocs documentation framework — tool usage guides, API references, architecture docs, and integration guides.",
+    "alchemy":"Ethereum blockchain data provider — on-chain analytics, transaction data, and smart contract interaction.",
+    "coingecko":"Cryptocurrency price and market data provider — real-time and historical pricing across thousands of tokens.",
+    "defillama":"DeFi protocol analytics — TVL tracking, protocol comparisons, and yield data across chains.",
+    "dune":"Blockchain data analytics platform — custom SQL queries against on-chain data with visualization capabilities.",
+    "etherscan":"Ethereum block explorer API — transaction lookup, contract verification, gas tracking, and address analytics.",
+    "polymarket":"Prediction market platform — event-based trading on real-world outcomes with real-time odds.",
+    "nansen":"On-chain analytics platform — wallet labeling, smart money tracking, and token flow analysis.",
+    "telegram":"Messaging integration — send messages and gather chat context from Telegram conversations.",
+    "twitter":"Social media integration — profile analysis, tweet search, follower data, and trend monitoring.",
+    "gsuite":"Google Workspace integration — Gmail, Calendar, Drive, Docs, Sheets, and Analytics APIs accessible as tools.",
+    "linear":"Project management integration — issue creation, tracking, and workflow management via GraphQL API.",
+    "notion":"Knowledge management — page creation, database queries, and content management via Notion API.",
+    "slack":"Messaging and collaboration — channel messaging, user interaction, and workspace management.",
+    "airtable":"Spreadsheet-database hybrid — records CRUD, filtering, and relational data management.",
+    "websearch":"Web research powered by Parallel — search engine results, webpage content extraction, and research synthesis.",
+    "crunchbase":"Business intelligence — company profiles, funding rounds, acquisitions, and industry data.",
+    "congress":"US legislative data — bill tracking, voting records, member information via Congress.gov API.",
+    "youtube":"Video platform integration — search, metadata, transcripts, and channel analytics.",
+    "ashby":"Applicant Tracking System — candidate management, job postings, and hiring pipeline operations.",
+    "attio":"CRM platform — object management, record operations, and task tracking for relationship management.",
+    "pylon":"Customer support platform — issue tracking, account management, and support ticket operations.",
+    "arkham":"Blockchain intelligence — entity identification, transaction tracing, and address labeling.",
+    "coindesk":"Cryptocurrency news and research — articles, market analysis, and industry reporting.",
+    "coinmetrics":"Institutional-grade crypto data — network metrics, market data, and blockchain analytics.",
+    "databento":"Financial market data — real-time and historical order book data across exchanges.",
+    "debank":"DeFi portfolio tracker — wallet analytics, protocol positions, and transaction history.",
+    "eodhd":"End-of-day historical data — stock and ETF price data, fundamentals, and dividends.",
+    "kalshi":"Prediction market — event contracts on economic, political, and cultural outcomes.",
+    "messari":"Crypto research and data — asset profiles, sector analysis, and market intelligence.",
+    "tally":"DAO governance — proposal management, voting analytics, and delegation tracking.",
+    "snapshot":"Off-chain voting — proposal creation, voting power calculation, and results tracking for DAOs.",
+    "theblock":"Crypto news and research — articles, data dashboards, and industry analysis.",
+    "sentry":"Error tracking — exception monitoring, crash reporting, and performance tracing.",
+    "cloudwatch":"AWS monitoring — log collection, metric tracking, and alarm management.",
+    "posthog":"Product analytics — user behavior tracking, feature flags, and session recording.",
+    "chart":"Visualization library — Matplotlib-based chart generation for Slack and report delivery.",
+    "figma":"Design tool integration — file access, component inspection, and design asset management.",
+    "composio":"Integration platform — 1000+ service connectors with managed authentication.",
+    "nano-banana":"Image generation via Google Gemini — text-to-image capabilities for visual content.",
+    "transcriber":"Audio transcription via Whisper — speech-to-text conversion for meetings and podcasts.",
+    "veo3":"Video generation tool — AI-powered video content creation.",
+    "sensortower":"Mobile app analytics — downloads, revenue estimates, and market intelligence.",
+    "similarweb":"Web analytics — traffic estimates, audience insights, and competitive analysis.",
+    "harmonic":"Startup intelligence — company discovery, team tracking, and funding monitoring.",
+    "listennotes":"Podcast search — episode discovery, metadata, and transcript access.",
+    "allium":"Blockchain data infrastructure — real-time and historical on-chain data with enterprise-grade reliability.",
+    "mpp":"Market data processing — financial data pipeline and analytics.",
+    "standard-metrics":"Standardized financial metrics — normalized data across asset classes and providers.",
+    "token-terminal":"Crypto financial metrics — protocol revenue, fees, and fundamental analysis.",
+    "tokenomist":"Token economics analysis — supply schedules, distribution models, and vesting analytics.",
+    "reth":"Rust Ethereum client integration — node management, data extraction, and performance analysis.",
+    "vlogs":"VictoriaLogs integration — log aggregation, querying, and analysis.",
+    "vmetrics":"VictoriaMetrics integration — time-series metrics collection and querying.",
+  },
+  kinds: {
+    "centaur-api":"service","centaur-sdk":"library","slackbot":"service","sandbox":"library",
+    "iron-proxy":"service","grafana":"frontend","centaur-docs":"frontend",
+    "alchemy":"library","coingecko":"cli","defillama":"cli","dune":"cli","etherscan":"library",
+    "polymarket":"cli","nansen":"cli","telegram":"library","twitter":"library","gsuite":"cli",
+    "linear":"cli","notion":"cli","slack":"cli","airtable":"cli","websearch":"library",
+    "crunchbase":"library","congress":"library","youtube":"library","ashby":"library",
+    "attio":"cli","pylon":"library","arkham":"library","coindesk":"library","coinmetrics":"cli",
+    "databento":"cli","debank":"library","eodhd":"cli","kalshi":"cli","messari":"cli",
+    "tally":"library","snapshot":"library","theblock":"library","sentry":"library",
+    "cloudwatch":"library","posthog":"cli","chart":"library","figma":"library",
+    "composio":"library","nano-banana":"library","transcriber":"library","veo3":"library",
+    "sensortower":"library","similarweb":"cli","harmonic":"library","listennotes":"library",
+    "allium":"cli","mpp":"library","standard-metrics":"library","token-terminal":"library",
+    "tokenomist":"library","reth":"library","vlogs":"cli","vmetrics":"library",
+    "karma":"library","demo":"library","laminar":"library","profslice":"library",
+    "reth-log-analyzer":"library","company_context":"library","granola":"library",
+    "opentable":"library","archiver":"library","docsend":"library","fedreg":"library",
+    "googlenews":"library","investmemos":"library","legistorm":"library","newsapi":"library",
+    "openfec":"library","plural":"library","centaur-composio-tool":"library",
+    "@centaur/api-client":"library","@centaur/harness-events":"library","centaur":"library",
+    "invest-intake":"library","eng":"library"
+  }
+};
+
+let currentDomain = 'all';
+let currentSearch = '';
+
+function badge(kind) {
+  const cls = {'library':'badge-library','cli':'badge-cli','service':'badge-service','frontend':'badge-frontend'};
+  return `<span class="badge ${cls[kind]||'badge-library'}">${kind}</span>`;
+}
+
+function renderTools() {
+  const grid = document.getElementById('tool-grid');
+  let items = [];
+  
+  for (const [domain, names] of Object.entries(DATA.domains)) {
+    if (currentDomain !== 'all' && currentDomain !== domain) continue;
+    for (const name of names) {
+      if (currentSearch && !name.toLowerCase().includes(currentSearch.toLowerCase())) continue;
+      const kind = DATA.kinds[name] || 'library';
+      const summary = DATA.summaries[name] || '';
+      items.push({domain, name, kind, summary});
+    }
+  }
+  
+  // Sort by domain then name
+  items.sort((a,b) => a.domain.localeCompare(b.domain) || a.name.localeCompare(b.name));
+  
+  if (items.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--text3)">No tools match your search.</div>';
+    return;
+  }
+  
+  // Group by domain
+  let html = '';
+  let lastDomain = '';
+  for (const item of items) {
+    if (item.domain !== lastDomain) {
+      if (lastDomain) html += '</div>';
+      html += `<div style="grid-column:1/-1;margin-top:24px;margin-bottom:8px"><h3 style="font-size:14px;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;font-weight:600">${item.domain}</h3></div>`;
+      html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;grid-column:1/-1">';
+      lastDomain = item.domain;
+    }
+    html += `<div class="card">
+      <h3>${item.name} ${badge(item.kind)}</h3>
+      <p>${item.summary || '(analysis pending)'}</p>
+    </div>`;
+  }
+  html += '</div>';
+  grid.innerHTML = html;
+}
+
+function filterDomain(domain, btn) {
+  currentDomain = domain;
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderTools();
+}
+
+function filterTools() {
+  currentSearch = document.getElementById('search').value;
+  renderTools();
+}
+
+// Architecture doc
+const archMarkdown = `# Centaur Architecture Documentation
+
+## System Overview
+
+Centaur is an AI-first platform that orchestrates intelligent agent executions across a rich ecosystem of tools and services. The platform provides a comprehensive framework for building, deploying, and managing AI agents that can interact with external systems, perform complex workflows, and deliver results through multiple channels including Slack, APIs, and web interfaces.
+
+The architecture follows a **distributed microservice pattern** with **container orchestration**, **event-driven workflows**, and **tool composition** at its core.
+
+## Core Architecture Principles
+
+1. **Tool Composability** — Individual tools are self-contained, discoverable packages that can be combined into complex workflows
+2. **Sandboxed Execution** — All agent execution happens in isolated Kubernetes containers with security policies
+3. **Event-Driven Coordination** — Components communicate through events, webhooks, and streaming protocols
+4. **Durable State Management** — Execution state persists across failures through checkpointing and replay mechanisms
+5. **Multi-Channel Delivery** — Results are delivered through multiple interfaces (Slack, API, web) based on context
+
+## Core Platform Services
+
+### Centaur API
+**Role**: Central orchestration hub and control plane for the entire system.
+
+- Agent execution orchestration and session management
+- Kubernetes-based sandbox lifecycle management
+- Workflow engine with checkpoint-replay semantics
+- Tool discovery and REST API generation
+- Real-time streaming via Server-Sent Events
+- Integration with external systems (Slack, Linear, Google Workspace)
+
+**Tech**: FastAPI, PostgreSQL, Kubernetes, AsyncPG, OpenTelemetry
+
+### Slackbot Service
+**Role**: Bridge between Slack workspace events and the Centaur platform.
+
+- Slack event normalization and processing
+- Real-time agent session streaming in Slack
+- Final delivery polling and result distribution
+- User interaction management and session state
+- Linear integration for user feedback
+
+**Tech**: TypeScript, Hono, Slack Web API, OpenTelemetry
+
+### Centaur SDK
+**Role**: Foundational library for tool development and runtime integration.
+
+- Secret management with pluggable backends (server-mode stub, CLI-mode env vars)
+- Tool context and thread-safe execution state via Python contextvars
+- Attachment handling and file operations
+- Structured logging and CLI utilities
+- Security isolation between CLI and server modes
+
+## Tool Ecosystem
+
+Centaur includes **72 specialized tools** across 8 functional domains:
+
+| Domain | Count | Key Tools |
+|--------|-------|-----------|
+| Crypto & DeFi | 24 | Alchemy, Etherscan, Nansen, CoinGecko, DefiLlama, Polymarket |
+| Research & Intelligence | 18 | Websearch, Crunchbase, Congress.gov, YouTube, SensorTower |
+| Infrastructure | 12 | Grafana, Sentry, CloudWatch, PostHog, VictoriaMetrics |
+| Productivity | 10 | Airtable, GSuite, Linear, Notion, Slack, Figma, Composio |
+| Media & Content | 4 | Nano Banana (Gemini images), Veo3 (video), Transcriber (Whisper) |
+| Business & CRM | 3 | Ashby, Attio, Pylon |
+| Communication | 2 | Telegram, Twitter |
+
+## Data Architecture
+
+### Primary Data Store: PostgreSQL
+- **pgVector** — Vector similarity search for embeddings
+- **ParadeDB** — BM25 full-text search for document indexing
+- **AsyncPG** — High-performance async connection pooling
+
+### Schema Areas
+- Agent execution state and session metadata
+- Workflow checkpoints and replay logs
+- Tool definitions and configuration
+- User sessions and interaction history
+- Document index for company context
+
+## Security Architecture
+
+### Multi-Layer Security Model
+
+1. **Container Isolation** — Each agent execution runs in isolated Kubernetes pods with security policies
+2. **Secret Management** — Iron-proxy sidecar handles secret injection and filtering; secrets never exposed to agent code
+3. **Network Security** — Service mesh with controlled communication, multi-method auth (OAuth2, HMAC, AWS SigV4)
+4. **Data Protection** — PII redaction in logs, TLS for all external communications, role-based access controls
+
+## Technology Stack
+
+| Layer | Technologies |
+|-------|-------------|
+| Backend | Python, FastAPI, AsyncPG |
+| Frontend | TypeScript, Hono, React 19, Vocs |
+| Database | PostgreSQL + pgVector + ParadeDB |
+| Orchestration | Kubernetes |
+| AI/LLM | Anthropic Claude, OpenAI GPT, Google Gemini |
+| Observability | OpenTelemetry, Grafana, VictoriaMetrics, Sentry |
+| Code Quality | Ruff, Oxlint/Oxfmt |
+
+## Scalability & Reliability
+
+- **Horizontal Scaling** — Stateless API and Slackbot services scale horizontally
+- **Checkpoint-Replay** — Durable execution state for failure recovery
+- **Circuit Breakers** — Tenacity-based retry logic with exponential backoff
+- **Streaming** — Real-time event streaming for immediate user feedback
+- **Graceful Degradation** — Fallback mechanisms across service boundaries
+
+---
+
+*Analysis generated by [github-flashlight](https://github.com/Layr-Labs/github-flashlight)*
+`;
+
+// Render arch doc
+document.getElementById('arch-content').innerHTML = archMarkdown
+  .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+  .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+  .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+  .replace(/^#### (.*$)/gim, '<h4>$1</h4>')
+  .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+  .replace(/\*(.*?)\*/g, '<em>$1</em>')
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/^- (.*$)/gim, '<li>$1</li>')
+  .replace(/^\d\. (.*$)/gim, '<li>$1</li>')
+  .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+  .replace(/^\|(.+)\|$/gim, function(m) {
+    if (m.includes('---')) return '';
+    const cells = m.split('|').filter(c => c.trim());
+    const tag = m.includes('---') ? '' : 'td';
+    return '<tr>' + cells.map(c => '<td>' + c.trim() + '</td>').join('') + '</tr>';
+  })
+  .replace(/(<tr>.*<\/tr>\n?)+/g, function(m) {
+    const rows = m.split('\n').filter(r => r.trim());
+    const header = rows[0].replace(/td>/g, 'th>');
+    return '<table>' + header + rows.slice(1).join('') + '</table>';
+  })
+  .replace(/<li><\/li>/g, '')
+  .replace(/<ul>\s*<\/ul>/g, '')
+  .replace(/---/g, '<hr>')
+  .replace(/&gt;/g, '>');
+
+// Initial render
+renderTools();
+</script>
+</body>
+</html>
